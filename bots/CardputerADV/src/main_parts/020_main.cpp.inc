@@ -230,8 +230,8 @@ bool fetchLatestInboxMessage(bool forcePlay, bool speak, bool quiet, bool assist
   return applyInboxResponse(body, forcePlay, speak, quiet, assistantOnly);
 }
 
-bool autoInboxPollAllowed() {
-  return gWifiReady && !gHubHost.isEmpty() && !gOtaApplyInProgress && !gTransferUiActive &&
+bool backgroundHttpWorkAllowed() {
+  return gWifiReady && !gOtaApplyInProgress && !gTransferUiActive &&
          appAllowsBackgroundNetwork() &&
          !gBootBackgroundActive && !gG0VoicePending && !gRecording && !gSubmitting && !gThinking && !gPlaybackActive && !gVoiceReplySpeechBusy && gQueuedVoiceReplySpeech.isEmpty() && !gVoiceDialBusy &&
          !gRealtimeDialBusy && !gPendingRealtimeStart && !gRealtimeActive && !gRealtimeConnected && !gRealtimeRecording && !gRealtimeAwaiting &&
@@ -239,10 +239,18 @@ bool autoInboxPollAllowed() {
          gCompletedTextTurn == nullptr && gActiveTextTurn.isEmpty() && gPendingTextTurns.empty();
 }
 
+bool autoInboxPollAllowed() {
+  return !gHubHost.isEmpty() && backgroundHttpWorkAllowed();
+}
+
 InboxHttpResult* performInboxHttpRequest(void* arg) {
   std::unique_ptr<InboxHttpPayload> request(static_cast<InboxHttpPayload*>(arg));
   std::unique_ptr<InboxHttpResult> result(new (std::nothrow) InboxHttpResult());
   if (!result) return nullptr;
+  if (request->weather) {
+    result->code = fetchPhuketWeather(result->weather);
+    return result.release();
+  }
   result->eventId = request->eventId;
   result->otaManifest = request->otaManifest;
   result->applyAfter = request->applyAfter;
@@ -297,10 +305,19 @@ void serviceInboxNetworkCompletion() {
   portENTER_CRITICAL(&gInboxHttpMux);
   completed = gInboxHttpResult;
   gInboxHttpResult = nullptr;
+  const bool allocationFailed = gInboxAllocationFailed;
+  gInboxAllocationFailed = false;
   portEXIT_CRITICAL(&gInboxHttpMux);
   if (!completed) {
-    if(gInboxAllocationFailed) {
-      gInboxAllocationFailed=false; gInboxHttpBusy=false; gInboxRetryAfterMs=millis()+10000;
+    if (allocationFailed) {
+      gInboxHttpBusy = false;
+      if (gInboxWeatherRequest) {
+        gInboxWeatherRequest = false;
+        gInboxCancelRequested = false;
+        finishPhuketWeather(nullptr, false);
+        return;
+      }
+      gInboxRetryAfterMs=millis()+10000;
       if (gLogsUploadBusy) {gLogsUploadBusy=false;setStatus("Logs memory failure",1800);}
       if (gInboxCanvasReleased) { restoreUiCanvasAfterNetwork(); gInboxCanvasReleased=false; }
     }
@@ -308,9 +325,14 @@ void serviceInboxNetworkCompletion() {
   }
   std::unique_ptr<InboxHttpResult> result(completed);
   gInboxHttpBusy = false;
-  if (result->logsUpload) gLogsUploadBusy=false;
   const bool cancelled = gInboxCancelRequested;
   gInboxCancelRequested = false;
+  if (gInboxWeatherRequest) {
+    gInboxWeatherRequest = false;
+    finishPhuketWeather(result.get(), cancelled);
+    return;
+  }
+  if (result->logsUpload) gLogsUploadBusy=false;
   if (gInboxCanvasReleased) { restoreUiCanvasAfterNetwork(); gInboxCanvasReleased = false; }
   if (result->code > 0) gNetworkRecovery.success(); // Any HTTP response proves transport progress.
   if (result->code >= 200 && result->code < 300) {
@@ -363,15 +385,17 @@ bool startInboxNetworkRequest(std::unique_ptr<InboxHttpPayload> payload) {
   gInboxCancelRequested = false;
   // Background HTTP never borrows the framebuffer. Repainting directly to
   // TFT during a TLS loan exposes partial gray frames on Home and menus.
-  prepareNetworkMemory("inbox", false);
+  gInboxWeatherRequest = payload->weather;
+  prepareNetworkMemory(gInboxWeatherRequest ? "weather" : "inbox", false);
   clearEmojiCache();
   // Polling is silent: retain the speaker's DMA/amp state to avoid periodic clicks.
-  gLastInboxAutoPollMs = millis();
+  if (!gInboxWeatherRequest) gLastInboxAutoPollMs = millis();
   gInboxHttpBusy = true;
   InboxHttpPayload* raw = payload.release();
   if (xTaskCreate(inboxHttpTask, "inbox-http", 8192, raw, 1, nullptr) != pdPASS) {
     delete raw;
     gInboxHttpBusy = false;
+    gInboxWeatherRequest = false;
     if (gInboxCanvasReleased) { restoreUiCanvasAfterNetwork(); gInboxCanvasReleased = false; }
     return false;
   }

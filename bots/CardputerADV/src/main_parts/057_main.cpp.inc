@@ -29,8 +29,7 @@ String settingValue(uint8_t index) {
       case 1:
         return gDeviceSettings.screensaverEnabled ? "on" : "off";
       case 2:
-        return gDeviceSettings.screensaverStyle == 2 ? "Chess Mind" :
-               gDeviceSettings.screensaverStyle == 1 ? "Big Eyes" : "C-Matrix";
+        return kScreensaverStyleNames[gDeviceSettings.screensaverStyle % kScreensaverStyleCount];
       case 3:
         return eyeSkinName(gDeviceSettings.eyeSkin);
       case 4:
@@ -90,11 +89,12 @@ void renderSettingsUi() {
     d.fillRoundRect(14, y - 1, 212, 10, 3, bg);
     d.setTextColor(selected ? TFT_WHITE : TFT_LIGHTGREY, bg);
     d.setCursor(18, y + 1);
-    d.print(fitCurrentFontToWidth(settingLabel(idx), 126));
+    const bool saverStyle = gUiMode == UiMode::ScreenSettings && idx == 2;
+    d.print(fitCurrentFontToWidth(settingLabel(idx), saverStyle ? 106 : 126));
     String value = settingValue(idx);
-    String fittedValue = fitCurrentFontToWidth(value, 72);
+    String fittedValue = fitCurrentFontToWidth(value, saverStyle ? 96 : 72);
     int w = d.textWidth(fittedValue);
-    d.setCursor(max<int>(144, 222 - w), y + 1);
+    d.setCursor(max<int>(saverStyle ? 126 : 144, 222 - w), y + 1);
     d.print(fittedValue);
   }
   d.setFont(&fonts::Font2);

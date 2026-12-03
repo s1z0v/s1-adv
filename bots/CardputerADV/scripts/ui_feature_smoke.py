@@ -47,11 +47,12 @@ def main() -> None:
 
     require('getUChar("scr_style"' in settings and 'putUChar("scr_style"' in settings,
             "screensaver style must round-trip through Preferences")
-    require("UiMode::Face : UiMode::CMatrix" in saver,
-            "screensaver entry must select Big Eyes or C-Matrix")
-    require("enteringScreensaverUi" in mode and "mode == UiMode::Face" in mode,
-            "Face screensaver must preserve the active screensaver lifecycle")
-    require("Saver style" in labels and "Eye skin" in labels and "Big Eyes" in labels and "C-Matrix" in labels,
+    require("{UiMode::CMatrix, UiMode::Face, UiMode::ChessMind, UiMode::PhuketWeather}" in saver,
+            "screensaver entry must preserve saved style ordering and include Phuket Weather")
+    require("enteringScreensaverUi" in mode and "mode == UiMode::Face" in mode and "mode == UiMode::PhuketWeather" in mode,
+            "screensaver mode switches must preserve the active screensaver lifecycle")
+    require("Saver style" in labels and "Eye skin" in labels and "kScreensaverStyleNames" in labels and
+            '{"C-Matrix", "Big Eyes", "Chess Mind", "Phuket Weather"}' in constants,
             "screensaver picker labels are incomplete")
 
     shortcut_header = read("src/launcher_shortcuts.h")

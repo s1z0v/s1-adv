@@ -35,7 +35,7 @@ struct String:std::string {
 #define portEXIT_CRITICAL(x) ((void)0)
 '''
 code = '#include "' + str(root / 'bots/CardputerADV/src/network_recovery.h') + '"\n' + code
-code += 'network_recovery::Policy gNetworkRecovery;\n'
+code += 'network_recovery::Policy gNetworkRecovery;\nnamespace phuket_weather { struct Sample { int example=0; }; }\n'
 state = (parts / '005_main.cpp.inc').read_text()
 for name in ['InboxHttpPayload', 'InboxHttpResult']:
     start = state.index('struct ' + name)
@@ -43,7 +43,14 @@ for name in ['InboxHttpPayload', 'InboxHttpResult']:
 code += r'''
 uint32_t now=100000,gLastInboxAutoPollMs=0,gInboxRetryAfterMs=0,gOtaLastAutoCheckMs=0,gPendingOtaActionAfterMs=0;
 uint32_t millis(){return now;}
-bool gInboxHttpBusy=false,gInboxCancelRequested=false,gInboxAllocationFailed=false;
+bool gInboxHttpBusy=false,gInboxCancelRequested=false,gInboxAllocationFailed=false,gInboxWeatherRequest=false;
+int weatherFetches=0,weatherFinishes=0;
+int fetchPhuketWeather(phuket_weather::Sample& s){++weatherFetches;s.example=42;return 200;}
+void finishPhuketWeather(const InboxHttpResult* r, bool cancelled){
+ ++weatherFinishes;
+ if(weatherFinishes<=2)assert(r&&(r->weather.example==42)&&cancelled==(weatherFinishes==2));
+ else assert(!r&&!cancelled);
+}
 bool gCanvasSpriteActive=true,gInboxCanvasReleased=false,gPendingLogsUpload=false,gLogsUploadBusy=false;
 bool gRecording=false,gSubmitting=false,gPlaybackActive=false,gTransferUiActive=false;
 bool gPendingOtaApplyAction=false,allowed=true,taskFails=false;
@@ -150,6 +157,19 @@ int main(){
  failed->otaManifest=true;failed->applyAfter=true;
  assert(startInboxNetworkRequest(std::move(failed)));complete();
  assert(!gPendingOtaApplyAction&&mode==UiMode::Home&&status=="Update check failed");
+ const auto priorPoll=gLastInboxAutoPollMs, priorRetry=gInboxRetryAfterMs, priorSuccess=gBridgeLastSuccessMs;
+ const auto priorFailure=gBridgeHttpFailed; const auto priorGets=getCount, priorPosts=posts;
+ for(int kind=0;kind<4;++kind){
+  now+=40;auto weather=std::make_unique<InboxHttpPayload>();weather->weather=true;
+  taskFails=kind==3;
+  assert(startInboxNetworkRequest(std::move(weather))==!taskFails);
+  if(kind==2){delete static_cast<InboxHttpPayload*>(pendingArg);pendingArg=nullptr;gInboxAllocationFailed=true;serviceInboxNetworkCompletion();}
+  else if(kind!=3){gInboxCancelRequested=kind==1;complete();}
+  assert(!gInboxHttpBusy&&!gInboxWeatherRequest&&!gInboxCancelRequested);
+  assert(gLastInboxAutoPollMs==priorPoll&&gInboxRetryAfterMs==priorRetry&&gBridgeLastSuccessMs==priorSuccess);
+  assert(gBridgeHttpFailed==priorFailure&&getCount==priorGets&&posts==priorPosts);
+ }
+ assert(weatherFetches==2&&weatherFinishes==3);
 }
 '''
 with tempfile.TemporaryDirectory(prefix='s1-background-http-') as directory:
@@ -158,4 +178,4 @@ with tempfile.TemporaryDirectory(prefix='s1-background-http-') as directory:
     subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-Wall', '-Wextra',
                     str(p / 'test.cpp'), '-o', str(p / 'test')], check=True)
     subprocess.run([str(p / 'test')], check=True)
-print('PASS actual HTTP owner: queued U, one immutable POST, truthful completion, failure backoff, durable ACK and retained framebuffer')
+print('PASS actual HTTP owner: queued U, one immutable POST, truthful completion, failure backoff, durable ACK, isolated weather completion and retained framebuffer')

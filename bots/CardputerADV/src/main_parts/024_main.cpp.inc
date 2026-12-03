@@ -301,6 +301,9 @@ void setUiMode(UiMode mode) {
     gFileDelete.cancel();
     if (gUiMode == UiMode::Files) std::vector<SdFileEntry>().swap(gFileEntries);
   }
+  if (modeChanged && gUiMode == UiMode::PhuketWeather && gInboxWeatherRequest) {
+    gInboxCancelRequested = true;
+  }
   gUiMode = mode;
   if (modeChanged && mode == UiMode::Files) refreshFileManager();
   if (modeChanged && mode == UiMode::Chess) beginChessDemo();
@@ -318,7 +321,8 @@ void setUiMode(UiMode mode) {
   }
   if (mode == UiMode::ChatFull || mode == UiMode::ChatFace) gInboxUnread = false;
   bool enteringScreensaverUi = gScreensaverActive &&
-      (mode == UiMode::CMatrix || mode == UiMode::Face || mode == UiMode::ChessMind);
+      (mode == UiMode::CMatrix || mode == UiMode::Face || mode == UiMode::ChessMind ||
+       mode == UiMode::PhuketWeather);
   if (!enteringScreensaverUi && mode != UiMode::CMatrix &&
       (gScreensaverActive || gScreensaverDimmed || gScreenOffActive)) {
     gScreensaverActive = false;

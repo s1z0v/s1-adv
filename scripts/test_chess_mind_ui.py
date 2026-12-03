@@ -8,6 +8,8 @@ def fn(file,signature):
  s=(PARTS/file).read_text();a=s.index(signature);i=s.index('{',a)+1;depth=1
  while depth:depth+=(s[i]=='{')-(s[i]=='}');i+=1
  return s[a:i]
+style_source=(PARTS/'001_main.cpp.inc').read_text()
+styles='\n'.join(line for line in style_source.splitlines() if line.startswith(('constexpr const char* kScreensaverStyleNames', 'constexpr uint8_t kScreensaverStyleCount')))
 scene=(PARTS/'024_main.cpp.inc').read_text();a=scene.index('  bool enteringScreensaverUi =');z=scene.index('  gLauncherVisible = false;',a);scene=scene[a:z]
 STUB=r'''
 #include "chess_mind.h"
@@ -40,7 +42,7 @@ struct Canvas{
 String fitCurrentFontToWidth(String s,int w){while(!s.empty()&&gCanvas.textWidth(s)>w)s.pop_back();return s;}
 void renderLauncherOverlay(){}void renderDebugOverlay(){}
 struct Keyboard_Class{struct KeysState{bool ctrl=false,alt=false,opt=false,enter=false;};};
-enum class UiMode{Home,Clock,Face,CMatrix,ChessMind,Ota,ChatFull};UiMode gUiMode=UiMode::Home,gScreensaverPreviousMode=UiMode::Home;
+enum class UiMode{Home,Clock,Face,CMatrix,ChessMind,PhuketWeather,Ota,ChatFull};UiMode gUiMode=UiMode::Home,gScreensaverPreviousMode=UiMode::Home;
 uint32_t tick=1000,gLastRenderMs=0;uint32_t millis(){return tick;}uint32_t esp_random(){return 42;}
 struct{void invalidate(){}}gUiFramePolicy;
 bool gScreensaverActive=false,gScreensaverDimmed=false,gScreenOffActive=false;
@@ -65,9 +67,9 @@ bool printed(const std::string&s){return std::any_of(gCanvas.texts.begin(),gCanv
 void reset(){gUiMode=UiMode::ChatFull;gScreensaverActive=gScreensaverDimmed=gScreenOffActive=false;gDeviceSettings.screensaverClockOnWake=false;gDeviceSettings.screenAutoOffEnabled=true;gDeviceSettings.screensaverEnabled=true;gLastUserActivityMs=gLastUserInputMs=tick=1000;gCMatrixInitialized=true;}
 int main(){
  Keyboard_Class::KeysState keys;
- for(int style=0;style<3;++style){reset();gDeviceSettings.screensaverStyle=style;enterScreensaver();
+ for(int style=0;style<kScreensaverStyleCount;++style){reset();gDeviceSettings.screensaverStyle=style;enterScreensaver();
   assert(gScreensaverActive&&gScreensaverPreviousMode==UiMode::ChatFull);
-  assert(gUiMode==(style==0?UiMode::CMatrix:style==1?UiMode::Face:UiMode::ChessMind));
+  assert(gUiMode==(style==0?UiMode::CMatrix:style==1?UiMode::Face:style==2?UiMode::ChessMind:UiMode::PhuketWeather));
   if(style==2){assert(gChessMind.started);assert(M5Cardputer.Display.brightness==percentToByte(70));}
   tick+=60000;serviceIdleScreensaver();assert(gScreensaverActive&&gScreensaverDimmed&&M5Cardputer.Display.brightness==percentToByte(10));
   tick+=240000;serviceIdleScreensaver();assert(gScreenOffActive&&M5Cardputer.Display.brightness==0);
@@ -100,15 +102,15 @@ int main(){
   if(reveal)assert(printed(answerText));
   else assert(printed("Solve in your head"));
  }
- puts("PASS actual Chess Mind renderer/lifecycle: all quiz/answer/clock layouts within 240x135, three styles, prior app/Clock wake, dim/off, voice/OTA guards and preview controls (ASan/UBSan)");
+ puts("PASS actual Chess Mind renderer/lifecycle: all quiz/answer/clock layouts within 240x135, four styles, prior app/Clock wake, dim/off, voice/OTA guards and preview controls (ASan/UBSan)");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='chess-mind-ui-') as tmp:
- p=Path(tmp);(p/'test.cpp').write_text(STUB+FUNCS+'\n#define time fakeTime\n'+APP+'\n#undef time\n'+MODE+TEST)
+ p=Path(tmp);(p/'test.cpp').write_text(STUB+styles+'\n'+FUNCS+'\n#define time fakeTime\n'+APP+'\n#undef time\n'+MODE+TEST)
  subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-O1','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie','-I'+str(SRC),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True,timeout=40)
 # Integration anchors are source-owned, not a mocked mode-only claim.
-assert 'kScreensaverStyleCount = 3;' in (PARTS/'001_main.cpp.inc').read_text()
+assert '{"C-Matrix", "Big Eyes", "Chess Mind", "Phuket Weather"}' in styles
 assert 'UiMode::ChessMind' in (PARTS/'061_main.cpp.inc').read_text()
 assert 'UiMode::ChessMind' in (PARTS/'004_main.cpp.inc').read_text()
-assert '"Chess Mind"' in (PARTS/'057_main.cpp.inc').read_text()
+assert 'kScreensaverStyleNames[gDeviceSettings.screensaverStyle % kScreensaverStyleCount]' in (PARTS/'057_main.cpp.inc').read_text()

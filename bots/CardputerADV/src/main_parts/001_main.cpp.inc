@@ -12,6 +12,7 @@
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
+#include "../phuket_weather.h"
 #include <WebSocketsClient.h>
 #include <base64.h>
 #include <WiFiClient.h>
@@ -90,7 +91,7 @@ namespace {
 constexpr const char* kDeviceType = "cardputer_adv";
 constexpr const char* kDefaultDisplayName = "ADV Cardputer";
 #ifndef APP_VERSION
-#define APP_VERSION "0.2.206-dev"
+#define APP_VERSION "0.2.207-dev"
 #endif
 #ifndef BUILD_GIT_SHA
 #define BUILD_GIT_SHA "local"
@@ -224,7 +225,8 @@ constexpr uint8_t kFocusSettingsItemCount = 11;
 constexpr uint8_t kScreenSettingsItemCount = 10;
 constexpr uint8_t kSettingsItemCount = kScreenSettingsItemCount;
 constexpr uint8_t kDefaultDisplayBrightnessPct = 70;
-constexpr uint8_t kScreensaverStyleCount = 3;
+constexpr const char* kScreensaverStyleNames[] = {"C-Matrix", "Big Eyes", "Chess Mind", "Phuket Weather"};
+constexpr uint8_t kScreensaverStyleCount = sizeof(kScreensaverStyleNames) / sizeof(kScreensaverStyleNames[0]);
 constexpr uint8_t kDefaultScreensaverStyle = 0;
 constexpr uint8_t kEyeSkinCount = 6;
 constexpr uint8_t kDefaultEyeSkin = 0;

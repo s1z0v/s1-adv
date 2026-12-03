@@ -60,7 +60,7 @@ void applyDisplayBrightness(){}void enterScreensaver(){gScreensaverActive=true;}
 for sig in ['bool screensaverMayRun()', 'void markUserActivity()', 'void serviceIdleScreensaver()']:
  code+=function('009_main.cpp.inc',sig)+'\n'
 code+=function('063_main.cpp.inc','bool appAllowsBackgroundNetwork()')+'\n'
-for file,signature in [('020_main.cpp.inc','bool autoInboxPollAllowed()'),('020_main.cpp.inc','bool startBackgroundManifestCheck('),('020_main.cpp.inc','void serviceAutoInboxPoll()')]:code+=function(file,signature)+'\n'
+for file,signature in [('020_main.cpp.inc','bool backgroundHttpWorkAllowed()'),('020_main.cpp.inc','bool autoInboxPollAllowed()'),('020_main.cpp.inc','bool startBackgroundManifestCheck('),('020_main.cpp.inc','void serviceAutoInboxPoll()')]:code+=function(file,signature)+'\n'
 code+=r'''
 int main(){
  serviceAutoInboxPoll();assert(dispatched.back().otaManifest);finish();

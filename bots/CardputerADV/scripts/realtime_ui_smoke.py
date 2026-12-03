@@ -32,6 +32,8 @@ assert 'mic_input_meter' not in part(40) # no binary transport work
 declarations='\n'.join(block(part(n),start)+';' for n,start in [
     (2,'enum class UiMode'),(4,'struct LauncherSubItem'),(4,'struct LauncherGroup'),
     (4,'constexpr LauncherGroup kLauncherGroups')])
+launcher_constants='\n'.join(line for line in part(1).splitlines() if line.startswith(
+    ('constexpr uint8_t kLauncherGroupCount ', 'constexpr uint8_t kLauncherMaxSubItems ')))
 functions='\n'.join(block(part(24),start) for start in [
     'bool findLauncherEntryForMode(', 'void syncLauncherToMode(', 'void applyLauncherSelection('])
 pcm=block(part(9),'void updateVoiceLevelFromSamples(')
@@ -43,10 +45,10 @@ source=f'''#include <cassert>
 #include <cstring>
 #include "{root}/src/mic_input_meter.h"
 using std::min;
-constexpr uint8_t kLauncherGroupCount=7,kLauncherMaxSubItems=7;
+{launcher_constants}
 constexpr uint16_t rgb565_local(int,int,int) {{ return 0; }}
 {declarations}
-int gLauncherSelection=0,gLauncherSubSelection=0,gLauncherLastSub[7]={{}};
+int gLauncherSelection=0,gLauncherSubSelection=0,gLauncherLastSub[kLauncherGroupCount]={{}};
 bool gRealtimeActive=false,gRecording=false,gRealtimeRecording=false,allowStart=true;
 bool gRealtimeScreenVisible=false,gPendingRealtimeStart=false,gRealtimeExclusiveMode=false;
 int starts=0,closes=0,statuses=0; bool gMeshBusOwned=false; uint32_t clockMs=100;
@@ -70,7 +72,7 @@ int main() {{
  applyLauncherSelection();assert(starts==1 && closes==0 && current==UiMode::Face && gRealtimeScreenVisible);
  gLauncherSubSelection=1;applyLauncherSelection();assert(!gRealtimeActive && closes==1 && gLauncherSubSelection==1);
  gLauncherSubSelection=0;allowStart=false;applyLauncherSelection();assert(!gRealtimeActive && gLauncherSubSelection==1);
- for(int g=0;g<7;++g)for(int s=0;s<kLauncherGroups[g].count;++s){{
+ for(int g=0;g<kLauncherGroupCount;++g)for(int s=0;s<kLauncherGroups[g].count;++s){{
   const auto item=kLauncherGroups[g].items[s];if(item.startRealtime)continue;
   gRealtimeActive=true;gRealtimeScreenVisible=true;gPendingRealtimeStart=true;
   gLauncherSelection=g;gLauncherSubSelection=s;applyLauncherSelection();assert(current==item.mode);

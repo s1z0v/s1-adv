@@ -191,6 +191,7 @@ enum class UiMode : uint8_t {
   ChessMind,
   PocketSynth,
   Snake,
+  PhuketWeather,
 };
 
 enum class FocusState : uint8_t {

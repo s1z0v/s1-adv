@@ -14,6 +14,9 @@
       case UiMode::Snake:
         renderSnakeUi();
         break;
+      case UiMode::PhuketWeather:
+        renderPhuketWeather();
+        break;
       case UiMode::Minesweeper:
         renderMinesweeperUi();
         break;
@@ -475,6 +478,7 @@ void loop() {
   serviceIdleScreensaver();
   traceUiService("servicePendingLogsUpload", [] { servicePendingLogsUpload(); });
   traceUiService("serviceAutoInboxPoll", [] { serviceAutoInboxPoll(); });
+  servicePhuketWeather();
 
   if (gPlaybackActive && !gPlaybackStreaming && !gRealtimePlaybackActive &&
       !M5Cardputer.Speaker.isPlaying()) {

@@ -237,16 +237,17 @@ void enterScreensaver() {
   gScreenOffActive = false;
   gScreensaverStartedMs = millis();
   gLauncherVisible = false;
-  UiMode screensaverMode = gDeviceSettings.screensaverStyle == 2 ? UiMode::ChessMind :
-                          gDeviceSettings.screensaverStyle == 1 ? UiMode::Face : UiMode::CMatrix;
+  constexpr UiMode modes[] = {UiMode::CMatrix, UiMode::Face, UiMode::ChessMind, UiMode::PhuketWeather};
+  static_assert(sizeof(modes) / sizeof(modes[0]) == kScreensaverStyleCount, "Saver styles must stay aligned");
+  const uint8_t style = gDeviceSettings.screensaverStyle % kScreensaverStyleCount;
+  const UiMode screensaverMode = modes[style];
   if (screensaverMode == UiMode::CMatrix) {
     gCMatrixInitialized = false;
   } else if (screensaverMode == UiMode::Face) {
     resetUncannyEyesRenderer();
   }
   setUiMode(screensaverMode);
-  setStatus(gDeviceSettings.screensaverStyle == 2 ? "Screensaver: Chess Mind" :
-            gDeviceSettings.screensaverStyle == 1 ? "Screensaver: Big Eyes" : "Screensaver: C-Matrix", 700);
+  setStatus(String("Screensaver: ") + kScreensaverStyleNames[style], 700);
   applyDisplayBrightness();
 }
 
